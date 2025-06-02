@@ -11,7 +11,7 @@
 (defn grados-a-radianes [g]
   (* g (/ Math/PI 180)))
 
-(defn adelante [estado n]                                   ;;Le estoy pasando al estado de una tortuga y unidades
+(defn adelante [estado n]
   (let [{[x y] :pos
          angulo :angulo
          pluma? :pluma-abajo?
@@ -20,40 +20,58 @@
         x2 (+ x (* n (Math/cos rad)))
         y2 (+ y (* n (Math/sin rad)))
         nuevas-lineas (if pluma?
-                        (conj lineas [[x y] [x2 y2]]))]
-    (assoc estado :pos [x2 y2] :lineas nuevas-lineas)
-    )
-  )
+                        (conj lineas [[x y] [x2 y2]])
+                        lineas)]
+    (do
+      (println "adelante")
+      (assoc estado :pos [x2 y2] :lineas nuevas-lineas))))
 
 (defn izquierda [estado grados]
-  (update estado :angulo #(mod (+ % grados) 360))
-  )
+  (update estado :angulo #(mod (+ % grados) 360)))
 
 (defn derecha [estado grados]
-  (update estado :angulo #(mod (- % grados) 360))
-  )
+  (update estado :angulo #(mod (- % grados) 360)))
 
 
 (defn interpretar-carac [pila angulo caracter]
   (let [tortuga (peek pila)]
     (case caracter
-      (\F \G) (conj (pop pila) (adelante tortuga 1))
-      (\f \g) (let [tortuga-sin-pluma (assoc tortuga :pluma-abajo? false)
-                    muevo (adelante tortuga-sin-pluma 1)
-                    apoyo (assoc muevo :pluma-abajo? true)
-                    ]
-                (conj (pop pila) (apoyo))
-                )
-      \+ (conj (pop pila) (derecha tortuga angulo))
-      \- (conj (pop pila) (izquierda tortuga angulo))
-      \| (conj (pop pila) (derecha tortuga 180))
-      \[ (conj pila tortuga)
-      \] (pop pila)
-      pila
-      )
-    )
-  )
+      ;; Avance con pluma
+      (\F \G)
+      (conj (pop pila) (adelante tortuga 1))
 
+      ;; Avance sin pluma (f o g)
+      (\f \g)
+      (do
+        (println "adelante minuscula")
+        (let [tortuga-sin-pluma (assoc tortuga :pluma-abajo? false)
+              muevo (adelante tortuga-sin-pluma 1)
+              apoyo (assoc muevo :pluma-abajo? true)]
+          (conj (pop pila) apoyo)))
+
+      ;; Girar derecha
+      \+ (conj (pop pila) (derecha tortuga angulo))
+
+      ;; Girar izquierda
+      \- (conj (pop pila) (izquierda tortuga angulo))
+
+      ;; Rotación 180 grados
+      \| (conj (pop pila) (derecha tortuga 180))
+
+      ;; Apilar estado actual
+      \[ (do
+           (println "apilar")
+           (conj pila tortuga))
+
+      ;; Desapilar
+      \] (do
+           (println "desapilar")
+           (pop pila))
+
+      ;; Caracter desconocido
+      (do
+        (println "caracter desconocido:" caracter)
+        pila))))
 (defn generar-cadena [iteraciones axioma reglas]
   (let [paso (fn [cadena]
                (apply str (map #(get reglas % (str %)) cadena)))]
@@ -114,8 +132,6 @@
         lineas-finales (:lineas (last pila-final))
         svg (dibujar lineas-finales)]
     (println "Cadena final:" cadena-final)
-    (println "Número de líneas generadas:" (count lineas-finales))
-    (println "Primeras líneas:" (take 8 lineas-finales))
     (spit archivo-salida svg)))
 
 
