@@ -1,9 +1,7 @@
-(ns tp2.core)
-
 (ns tp2.core
   (:gen-class)
-  (:require [clojure.string :as str][clojure.java.io :as io])
-  )                      ;;Se puede usar luego para parsear las lineas recibidas
+  (:require [clojure.string :as str]
+            [clojure.java.io :as io]))                 ;;Se puede usar luego para parsear las lineas recibidas
 
 (defn tortuga-inicial []
   {:pos [0 0]
@@ -63,6 +61,16 @@
     (nth (iterate paso axioma) iteraciones)))
 
 
+(defn svg-linea [[x1 y1] [x2 y2]]
+  (format "<line x1=\"%f\" y1=\"%f\" x2=\"%f\" y2=\"%f\" stroke-width=\"1\" stroke=\"black\" />"
+          x1 (- y1) x2 (- y2))) ; Invertir Y
+
+(defn dibujar [lineas]
+  (let [svg-lineas (str/join "\n  " (map #(svg-linea (first %) (second %)) lineas))]
+    (str "<svg viewBox=\"-100 -100 500 500\" xmlns=\"http://www.w3.org/2000/svg\">\n"
+         "  " svg-lineas "\n"
+         "</svg>")))
+
 (defn -main [& args]
   let [[archivo iteraciones archivo-salida] args
        iteraciones (Integer/parseInt iteraciones)
@@ -77,6 +85,9 @@
                          reglas-transformacion))
        cadena-final (generar-cadena iteraciones axioma reglas )
        estado-inicial (tortuga-inicial)
-
-       ]
+       ;aplico interpretar caracter a cada elemento de cadena final hasta obtener la pila final con la que dibujar
+       pila-final (reduce #(interpretar-carac % angulo %2) [estado-inicial] cadena-final)
+       lineas-finales (:lineas (last pila-final))
+       svg (dibujar lineas-finales)]
+  (spit archivo-salida svg)
   )
