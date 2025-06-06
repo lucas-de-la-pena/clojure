@@ -111,5 +111,4 @@
                                  estado-inicial
                                  cadena)
             svg (render-svg (:lineas estado-final))]
-           (println "Cadena final:" cadena)
            (spit archivo-salida svg)))
