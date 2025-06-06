@@ -1,138 +1,115 @@
 (ns tp2.core
-  (:gen-class)
-  (:require [clojure.string :as str]))                 ;;Se puede usar luego para parsear las lineas recibidas
+    (:gen-class)
+    (:require [clojure.string :as str]
+              [clojure.java.io :as io]))                 ;;Se puede usar luego para parsear las lineas recibidas
+
+
+(def longitud 10)
 
 (defn tortuga-inicial []
-  {:pos [0 0]
-   :angulo 0
-   :pluma-abajo? true
-   :lineas []})
+      {:pos [0 0]
+       :angulo 0
+       :pluma-abajo? true
+       :lineas []})
 
-(defn grados-a-radianes [g]
-  (* g (/ Math/PI 180)))
+(defn grados-a-rad [grados]
+      (/ (* grados Math/PI) 180))
 
-(defn adelante [estado n]
-  (let [{[x y] :pos
-         angulo :angulo
-         pluma? :pluma-abajo?
-         lineas :lineas} estado
-        rad (grados-a-radianes angulo)
-        x2 (+ x (* n (Math/cos rad)))
-        y2 (+ y (* n (Math/sin rad)))
-        nuevas-lineas (if pluma?
-                        (conj lineas [[x y] [x2 y2]])
-                        lineas)]
-    (do
-      (println "adelante")
-      (assoc estado :pos [x2 y2] :lineas nuevas-lineas))))
+(defn mover [tortuga]
+      (let [{[x y] :pos
+             angulo :angulo} tortuga
+            rad (grados-a-rad angulo)
+            x2 (+ x (* longitud (Math/cos rad)))
+            y2 (+ y (* longitud (Math/sin rad)))]
+           [x2 y2]))
 
-(defn izquierda [estado grados]
-  (update estado :angulo #(mod (+ % grados) 360)))
-
-(defn derecha [estado grados]
-  (update estado :angulo #(mod (- % grados) 360)))
+(defn adelante [tortuga]
+      (let [{:keys [pos angulo pluma-abajo? lineas]} tortuga
+            nueva-pos (mover tortuga)
+            nueva-linea (if pluma-abajo?
+                          [[(first pos) (second pos) (first nueva-pos) (second nueva-pos)]]
+                          [])]
+           (-> tortuga
+               (assoc :pos nueva-pos)
+               (update :lineas into nueva-linea))))
 
 
-(defn interpretar-carac [pila angulo caracter]
-  (let [tortuga (peek pila)]
-    (case caracter
-      ;; Avance con pluma
-      (\F \G)
-      (conj (pop pila) (adelante tortuga 1))
+(defn saltar [tortuga]
+      (-> tortuga
+          (assoc :pluma-abajo? false)
+          adelante
+          (assoc :pluma-abajo? true)))
 
-      ;; Avance sin pluma (f o g)
-      (\f \g)
-      (do
-        (println "adelante minuscula")
-        (let [tortuga-sin-pluma (assoc tortuga :pluma-abajo? false)
-              muevo (adelante tortuga-sin-pluma 1)
-              apoyo (assoc muevo :pluma-abajo? true)]
-          (conj (pop pila) apoyo)))
+(defn rotar [tortuga grados]
+      (update tortuga :angulo #(mod (+ % grados) 360)))
 
-      ;; Girar derecha
-      \+ (conj (pop pila) (derecha tortuga angulo))
+(defn interpretar-caracter [estado angulo caracter]
+      (let [{:keys [pila lineas]} estado
+            tortuga (peek pila)
+            resto (pop pila)]
+           (case caracter
+                 (\F \G)
+                 (let [nueva (adelante tortuga)]
+                      {:pila (conj resto nueva)
+                       :lineas (into lineas (:lineas nueva))})
 
-      ;; Girar izquierda
-      \- (conj (pop pila) (izquierda tortuga angulo))
+                 (\f \g)
+                 (let [nueva (saltar tortuga)]
+                      {:pila (conj resto nueva)
+                       :lineas lineas})
 
-      ;; Rotación 180 grados
-      \| (conj (pop pila) (derecha tortuga 180))
+                 \+ {:pila (conj resto (rotar tortuga (- angulo))) :lineas lineas}
+                 \- {:pila (conj resto (rotar tortuga angulo))     :lineas lineas}
+                 \| {:pila (conj resto (rotar tortuga 180))        :lineas lineas}
+                 \[ {:pila (conj pila tortuga)                     :lineas lineas}
+                 \] {:pila resto                                   :lineas lineas}
+                 ;; Caracteres no reconocidos, se ignoran
+                 {:pila pila :lineas lineas})))
 
-      ;; Apilar estado actual
-      \[ (do
-           (println "apilar")
-           (conj pila tortuga))
-
-      ;; Desapilar
-      \] (do
-           (println "desapilar")
-           (pop pila))
-
-      ;; Caracter desconocido
-      (do
-        (println "caracter desconocido:" caracter)
-        pila))))
 (defn generar-cadena [iteraciones axioma reglas]
-  (let [paso (fn [cadena]
-               (apply str (map #(get reglas % (str %)) cadena)))]
-    (nth (iterate paso axioma) iteraciones)))
+      (let [aplicar (fn [cadena]
+                        (apply str (map #(get reglas % (str %)) cadena)))]
+           (nth (iterate aplicar axioma) iteraciones)))
 
-(import 'java.util.Locale)
+(defn svg-line [[x1 y1 x2 y2]]
+      (str "  <line x1=\"" x1 "\" y1=\"" y1 "\" x2=\"" x2 "\" y2=\"" y2
+           "\" stroke=\"black\" stroke-width=\"0.5\" />\n"))
 
+(defn get-bounds [lineas]
+      (let [coords (mapcat identity lineas)
+            xs (take-nth 2 coords)
+            ys (take-nth 2 (rest coords))]
+           [(apply min xs) (apply min ys)
+            (apply max xs) (apply max ys)]))
 
-(defn svg-linea [[x1 y1] [x2 y2]]
-  (String/format Locale/US
-                 "<line x1=\"%f\" y1=\"%f\" x2=\"%f\" y2=\"%f\" stroke-width=\"1\" stroke=\"black\" />"
-                 (into-array Object
-                             (mapv double [x1 (- y1) x2 (- y2)])))) ;; Invertimos Y
-
-
-(defn calcular-bounds [lineas]
-  (let [puntos (apply concat lineas)
-        xs (map first puntos)
-        ys (map second puntos)
-        min-x (apply min xs)
-        max-x (apply max xs)
-        min-y (apply min ys)
-        max-y (apply max ys)]
-    {:min-x min-x :max-x max-x :min-y min-y :max-y max-y}))
-
-
-(defn dibujar [lineas]
-  (let [{:keys [min-x max-x min-y max-y]} (calcular-bounds lineas)
-        margen 10
-        ancho (+ 2 margen (- max-x min-x))
-        alto (+ 2 margen (- max-y min-y))
-        viewbox-x (- min-x margen)
-        viewbox-y (- max-y margen) ;; invertido en SVG
-        svg-lineas (str/join "\n  " (map #(svg-linea (first %) (second %)) lineas))]
-    (str "<svg viewBox=\""
-         viewbox-x " " viewbox-y " " ancho " " alto
-         "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
-         "  " svg-lineas "\n</svg>")))
+(defn render-svg [lineas]
+      (let [[min-x min-y max-x max-y] (get-bounds lineas)
+            padding 10
+            width (+ padding padding (- max-x min-x))
+            height (+ padding padding (- max-y min-y))
+            view-x (- min-x padding)
+            view-y (- min-y padding)]
+           (str "<svg viewBox=\"" view-x " " view-y " "
+                width " " height "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
+                (apply str (map svg-line lineas))
+                "</svg>")))
 
 (defn -main [& args]
-  (let [[archivo iteraciones archivo-salida] args
-        iteraciones (Integer/parseInt iteraciones)
-        contenido (slurp archivo)
-        lineas (str/split-lines contenido)
-        angulo (Double/parseDouble (first lineas))
-        axioma (second lineas)
-        ;Descarto las primeras 2 y me quedo con la 3ra donde estan las reglas de transformacion
-        reglas-transformacion (drop 2 lineas)
-        reglas (into {}
-                     (map #(let [[clave transformacion] (str/split % #" " 2)]
-                             [(first clave) transformacion])
-                          reglas-transformacion))
-        cadena-final (generar-cadena iteraciones axioma reglas)
-
-        estado-inicial (tortuga-inicial)
-        ;aplico interpretar caracter a cada elemento de cadena final hasta obtener la pila final con la que dibujar
-        pila-final (reduce #(interpretar-carac % angulo %2) [estado-inicial] cadena-final)
-        lineas-finales (:lineas (last pila-final))
-        svg (dibujar lineas-finales)]
-    (println "Cadena final:" cadena-final)
-    (spit archivo-salida svg)))
-
-
-
+      (let [[archivo iteraciones archivo-salida] args
+            iteraciones (Integer/parseInt iteraciones)
+            contenido (slurp (io/resource archivo))
+            lineas (str/split-lines contenido)
+            angulo (Double/parseDouble (first lineas))
+            axioma (second lineas)
+            reglas (into {}
+                         (map #(let [[clave valor] (str/split % #" " 2)]
+                                    [(first clave) valor])
+                              (drop 2 lineas)))
+            cadena (generar-cadena iteraciones axioma reglas)
+            estado-inicial {:pila [(tortuga-inicial)] :lineas []}
+            estado-final (reduce #(interpretar-caracter % angulo %2)
+                                 estado-inicial
+                                 cadena)
+            svg (render-svg (:lineas estado-final))]
+           (println "Cadena final:" cadena)
+           (spit archivo-salida svg)))
