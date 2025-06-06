@@ -8,7 +8,7 @@
 
 (defn tortuga-inicial []
       {:pos [0 0]
-       :angulo 0
+       :angulo 90
        :pluma-abajo? true
        :lineas []})
 
@@ -71,9 +71,12 @@
                         (apply str (map #(get reglas % (str %)) cadena)))]
            (nth (iterate aplicar axioma) iteraciones)))
 
-(defn svg-line [[x1 y1 x2 y2]]
-      (str "  <line x1=\"" x1 "\" y1=\"" y1 "\" x2=\"" x2 "\" y2=\"" y2
-           "\" stroke=\"black\" stroke-width=\"0.5\" />\n"))
+(defn svg-line [[x1 y1 x2 y2] max-y]
+      (let [flip (fn [y] (- max-y y))]
+           (str "  <line x1=\"" x1 "\" y1=\"" (flip y1)
+                "\" x2=\"" x2 "\" y2=\"" (flip y2)
+                "\" stroke=\"black\" stroke-width=\"0.5\" />\n")))
+
 
 (defn get-bounds [lineas]
       (let [coords (mapcat identity lineas)
@@ -85,14 +88,18 @@
 (defn render-svg [lineas]
       (let [[min-x min-y max-x max-y] (get-bounds lineas)
             padding 10
-            width (+ padding padding (- max-x min-x))
-            height (+ padding padding (- max-y min-y))
+            width (+ (- max-x min-x) (* 2 padding))
+            height (+ (- max-y min-y) (* 2 padding))
             view-x (- min-x padding)
-            view-y (- min-y padding)]
+            view-y (- min-y padding)
+            flipped-lines (map #(svg-line % max-y) lineas)]
            (str "<svg viewBox=\"" view-x " " view-y " "
                 width " " height "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
-                (apply str (map svg-line lineas))
+                (apply str flipped-lines)
                 "</svg>")))
+
+
+
 
 (defn -main [& args]
       (let [[archivo iteraciones archivo-salida] args
