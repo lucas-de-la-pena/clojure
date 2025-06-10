@@ -161,12 +161,13 @@
  Retorna:
  - vector [min-x min-y max-x max-y] con los límites"
   [lineas]
-
-      (let [coords (mapcat identity lineas)
-            xs (take-nth 2 coords)
-            ys (take-nth 2 (rest coords))]
-           [(apply min xs) (apply min ys)
-            (apply max xs) (apply max ys)]))
+  (let [coords (mapcat identity lineas)
+        xs (take-nth 2 coords)
+        ys (take-nth 2 (rest coords))]
+    [(reduce min xs)
+     (reduce min ys)
+     (reduce max xs)
+     (reduce max ys)]))
 
 (defn renderizar-svg
   "Genera el string completo de SVG para la lista de líneas. Aplica padding y flip vertical.
@@ -175,17 +176,28 @@
  Retorna:
  - string con el SVG listo para guardarse o visualizarse"
   [lineas]
-      (let [[min-x min-y max-x max-y] (obtener-limites lineas)
-            padding 10
-            width (+ (- max-x min-x) (* 2 padding))
-            height (+ (- max-y min-y) (* 2 padding))
-            view-x (- min-x padding)
-            view-y (- min-y padding)
-            flipped-lines (map #(generar-linea-svg % max-y) lineas)]
-           (str "<svg viewBox=\"" view-x " " view-y " "
-                width " " height "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
-                (apply str flipped-lines)
-                "</svg>")))
+  (let [[min-x min-y max-x max-y] (obtener-limites lineas)
+        padding 10
+        ancho (- max-x min-x)
+        alto  (- max-y min-y)
+        width (+ ancho (* 2 padding))
+        height (+ alto (* 2 padding))
+        ajustar-coord (fn [[x1 y1 x2 y2]]
+                        [(+ (- x1 min-x) padding)
+                         (+ (- y1 min-y) padding)
+                         (+ (- x2 min-x) padding)
+                         (+ (- y2 min-y) padding)])
+        flip-y (fn [y] (- height y))
+        generar-linea-svg (fn [[x1 y1 x2 y2]]
+                            (str "  <line x1=\"" x1 "\" y1=\"" (flip-y y1)
+                                 "\" x2=\"" x2 "\" y2=\"" (flip-y y2)
+                                 "\" stroke=\"black\" stroke-width=\"0.5\" />\n"))
+        lineas-ajustadas (map ajustar-coord lineas)
+        flipped-lines (map generar-linea-svg lineas-ajustadas)]
+    (str "<svg viewBox=\"0 0 " width " " height "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
+         (apply str flipped-lines)
+         "</svg>")))
+
 
 (defn -main
   "Comportamiento:
