@@ -186,7 +186,7 @@
         generar-linea-svg (fn [[x1 y1 x2 y2]]
                             (str "  <line x1=\"" x1 "\" y1=\"" (flip-y y1)
                                  "\" x2=\"" x2 "\" y2=\"" (flip-y y2)
-                                 "\" stroke=\"black\" stroke-width=\"0.5\" />\n"))
+                                 "\" stroke=\"black\" stroke-width=\"1\" />\n"))
         lineas-ajustadas (map ajustar-coord lineas)
         flipped-lines (map generar-linea-svg lineas-ajustadas)]
     (str "<svg viewBox=\"0 0 " width " " height "\" xmlns=\"http://www.w3.org/2000/svg\">\n"
