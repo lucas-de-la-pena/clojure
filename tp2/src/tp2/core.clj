@@ -105,15 +105,20 @@
          :posiciones nuevas-posiciones})
 
       (\f \g)
-      (let [nueva (saltar tortuga)]
+      (let [nueva (saltar tortuga)
+            pos-actual (:pos nueva)]
         {:pila (conj resto nueva)
-         :posiciones posiciones})
+         :posiciones (conj posiciones nil pos-actual)})
 
       \+ {:pila (conj resto (rotar tortuga (- angulo))) :posiciones posiciones}
       \- {:pila (conj resto (rotar tortuga angulo))     :posiciones posiciones}
       \| {:pila (conj resto (rotar tortuga 180))        :posiciones posiciones}
       \[ {:pila (conj pila tortuga)                     :posiciones posiciones}
-      \] {:pila resto                                   :posiciones posiciones}
+      \]       (let [nueva-tortuga (peek resto)
+                     nueva-pos (:pos nueva-tortuga)]
+                 {:pila resto
+                  :posiciones (conj posiciones nil nueva-pos)})
+
       ;; Caracteres no reconocidos, se ignoran
       {:pila pila :posiciones posiciones})))
 
@@ -192,8 +197,10 @@
   "Convierte una secuencia de posiciones en una secuencia de líneas [x1 y1 x2 y2].
  Las líneas se generan conectando pares consecutivos de posiciones."
   [posiciones]
-  (map (fn [[a b]] [(first a) (second a) (first b) (second b)])
-       (partition 2 1 posiciones)))
+  (->> posiciones
+       (partition 2 1)
+       (filter (fn [[a b]] (and a b))) ; salta segmentos separados por nil
+       (map (fn [[a b]] [(first a) (second a) (first b) (second b)]))))
 
 (defn -main
   "Comportamiento:
